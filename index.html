@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Interactive Croquis Mannequin - akvarellskiss.se</title>
+    <style>
+        :root {
+            --bg-color: #F5F5F0;
+            --accent-color: #D7CCC8;
+            --active-color: #4E342E;
+            --text-color: #212121;
+            --white: #FFFFFF;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        header {
+            background-color: var(--white);
+            padding: 12px;
+            text-align: center;
+            border-bottom: 1px solid var(--accent-color);
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+
+        header a {
+            color: var(--active-color);
+            text-decoration: none;
+        }
+
+        #app-container {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            max-width: 600px;
+            margin: 0 auto;
+            flex: 1;
+        }
+
+        #canvas-container {
+            width: 100%;
+            height: 45vh;
+            position: relative;
+            background-color: var(--bg-color);
+        }
+
+        #canvas-hint {
+            position: absolute;
+            bottom: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(245, 245, 240, 0.8);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            color: var(--active-color);
+            pointer-events: none;
+            border: 1px solid var(--accent-color);
+        }
+
+        #controls-container {
+            padding: 16px;
+            background: var(--white);
+            border-top: 1px solid var(--accent-color);
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .section-title {
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--active-color);
+            margin-bottom: 12px;
+            margin-top: 8px;
+            border-bottom: 2px solid var(--bg-color);
+            padding-bottom: 4px;
+        }
+
+        .btn-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        button, select {
+            background-color: var(--bg-color);
+            border: 1px solid var(--accent-color);
+            color: var(--text-color);
+            padding: 12px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            width: 100%;
+            appearance: none;
+            text-align: center;
+        }
+
+        select {
+            background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' fill='%234E342E'><polyline points='25,40 50,65 75,40' stroke='%234E342E' stroke-width='10' stroke-linecap='round' stroke-linejoin='round' fill='none'/></svg>");
+            background-size: 12px;
+            background-repeat: no-repeat;
+            background-position: calc(100% - 12px) center;
+            padding-right: 32px;
+        }
+
+        button.active, button:active {
+            background-color: var(--active-color);
+            color: var(--white);
+            border-color: var(--active-color);
+        }
+
+        .full-width-btn {
+            background-color: var(--accent-color);
+            margin-bottom: 16px;
+        }
+
+        .control-now {
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 14px;
+        }
+
+        .control-row-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            margin-bottom: 4px;
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 6px;
+            background: var(--bg-color);
+            border-radius: 3px;
+            outline: none;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--accent-color);
+            cursor: pointer;
+            border: 1px solid var(--active-color);
+            transition: background 0.1s;
+        }
+
+        input[type=range]:active::-webkit-slider-thumb {
+            background: var(--active-color);
+        }
+
+        footer {
+            background-color: var(--bg-color);
+            text-align: center;
+            padding: 12px;
+            font-size: 11px;
+            color: var(--active-color);
+            border-top: 1px solid var(--accent-color);
+            line-height: 1.4;
+        }
+
+        footer a {
+            color: var(--active-color);
+            text-decoration: underline;
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+    <header>
+        <a href="https://www.akvarellskiss.se" target="_blank">WWW.AKVARELLSKISS.SE</a>
+    </header>
+
+    <div id="app-container">
+        <div id="canvas-container">
+            <div id="canvas-hint">Swipe to rotate camera 360°</div>
+        </div>
+
+        <div id="controls-container">
+            <div class="section-title">Model Settings</div>
+            <div class="btn-group">
+                <button id="gender-female" class="active" onclick="setGender('female')">Female Model</button>
+                <button id="gender-male" onclick="setGender('male')">Male Model</button>
+            </div>
+
+            <div class="control-now">
+                <div class="control-row-label">
+                    <span>Body Shape</span>
+                    <span id="shape-val">Athletic</span>
+                </div>
+                <input type="range" id="body-shape" min="0" max="1" step="0.01" value="0" oninput="updateBodyShape(this.value)">
+            </div>
+
+            <div class="section-title">Light & Values</div>
+            <div class="control-now">
+                <div class="control-row-label">
+                    <span>Light Angle</span>
+                </div>
+                <input type="range" id="light-angle" min="0" max="6.28" step="0.05" value="0.8" oninput="updateLight(this.value)">
+            </div>
+
+            <div class="section-title">Quick Poses</div>
+            <button class="full-width-btn active" onclick="randomizePose()">🎲 Generate Random Pose</button>
+            
+            <div class="control-now">
+                <select id="pose-preset" onchange="loadPresetPose(this.value)">
+                    <option value="standing">Preset: Standing Neutral</option>
+                    <option value="contrapposto">Preset: Contrapposto (Classic)</option>
+                    <option value="sitting">Preset: Sitting on Box</option>
+                    <option value="crouching">Preset: Crouching / Compact</option>
+                    <option value="dynamic">Preset: Dynamic Action</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        Design & Code by Jannis Politidis<br>
+        <a href="https://www.akvarellskiss.se" target="_blank">www.akvarellskiss.se</a>
+    </footer>
+
+    <script>
+        // --- 3D Engine Setup ---
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xF5F5F0);
+
+        const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+        camera.position.set(0, 1.2, 3.5);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2 + 0.1; // Don't look under floor
+        controls.minDistance = 1.5;
+        controls.maxDistance = 6;
+        controls.target.set(0, 1.0, 0);
+
+        // --- Lighting ---
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+        scene.add(ambientLight);
+
+        const mainLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        mainLight.position.set(2, 3, 2);
+        mainLight.castShadow = true;
+        mainLight.shadow.mapSize.width = 1048;
+        mainLight.shadow.mapSize.height = 1048;
+        mainLight.shadow.bias = -0.001;
+        scene.add(mainLight);
+
+        // Floor Ground
+        const floorGeo = new THREE.PlaneGeometry(10, 10);
+        const floorMat = new THREE.MeshStandardMaterial({ color: 0xEAEAE3, roughness: 0.9 });
+        const floor = new THREE.Mesh(floorGeo, floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.receiveShadow = true;
+        scene.add(floor);
+
+        // Neutral Sitting Box
+        const boxGeo = new THREE.BoxGeometry(0.45, 0.45, 0.45);
+        const boxMat = new THREE.MeshStandardMaterial({ color: 0xD7CCC8, roughness: 0.7 });
+        const sittingBox = new THREE.Mesh(boxGeo, boxMat);
+        sittingBox.position.set(0, 0.225, -0.1);
+        sittingBox.castShadow = true;
+        sittingBox.receiveShadow = true;
+        sittingBox.visible = false;
+        scene.add(sittingBox);
+
+        // --- Mannequin Generation (Hierarchical Skeletal System) ---
+        let bones = {};
+        const materials = {
+            muscle: new THREE.MeshStandardMaterial({ color: 0xC6A699, roughness: 0.6 }),
+            joint: new THREE.MeshStandardMaterial({ color: 0x4E342E, roughness: 0.5 })
+        };
+
+        const mannequinGroup = new THREE.Group();
+        scene.add(mannequinGroup);
+
+        function createSegment(name, length, radiusTop, radiusBottom, isFemale) {
+            const group = new THREE.Group();
+            
+            // Joint Sphere at origin of segment
+            const jointGeo = new THREE.SphereGeometry(radiusTop * 1.1, 16, 16);
+            const joint = new THREE.Mesh(jointGeo, materials.joint);
+            group.add(joint);
+
+            // Muscle/Bone Body Segment
+            const meshGeo = new THREE.CylinderGeometry(radiusTop, radiusBottom, length, 16);
+            meshGeo.translate(0, -length / 2, 0); // Pivot point at joint top
+            const mesh = new THREE.Mesh(meshGeo, materials.muscle);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            group.add(mesh);
+
+            // Save morph references inside userData
+            group.userData = { 
+                mesh: mesh, 
+                baseRadiusTop: radiusTop, 
+                baseRadiusBottom: radiusBottom,
+                length: length,
+                isFemale: isFemale
+            };
+            
+            bones[name] = group;
+            return group;
+        }
+
+        function buildMannequin(gender) {
+            // Clear existing
+            while(mannequinGroup.children.length > 0){
+                mannequinGroup.remove(mannequinGroup.children[0]);
+            }
+            bones = {};
+
+            const isFemale = (gender === 'female');
+            
+            // Proportional modifiers based on biological gender landmarks
+            const hipW = isFemale ? 0.22 : 0.18;
+            const shoulderW = isFemale ? 0.20 : 0.26;
+            const chestW = isFemale ? 0.16 : 0.20;
+
+            // Root / Pelvis
+            const pelvis = createSegment('pelvis', 0.15, hipW, hipW, isFemale);
+            pelvis.position.y = 0.9;
+            mannequinGroup.add(pelvis);
+
+            // Spine / Torso
+            const spine = createSegment('spine', 0.25, chestW, hipW * 0.8, isFemale);
+            spine.position.y = 0.05;
+            pelvis.add(spine);
+
+            // Head
+            const headGroup = new THREE.Group();
+            const headGeo = new THREE.SphereGeometry(0.11, 16, 16);
+            headGeo.scale(1, 1.25, 1);
+            const headMesh = new THREE.Mesh(headGeo, materials.muscle);
+            headMesh.position.y = 0.2;
+            headMesh.castShadow = true;
+            headGroup.add(headMesh);
+            bones['head'] = headGroup;
+            spine.add(headGroup);
+            headGroup.position.y = 0.05;
+
+            // Female Chest Feature
+            if(isFemale) {
+                const breastGeo = new THREE.SphereGeometry(0.06, 16, 16);
+                const leftBreast = new THREE.Mesh(breastGeo, materials.muscle);
+                leftBreast.position.set(-0.08, -0.08, 0.09);
+                const rightBreast = leftBreast.clone();
+                rightBreast.position.x = 0.08;
+                spine.add(leftBreast);
+                spine.add(rightBreast);
+            }
+
+            // Arms Setup
+            const lShoulder = createSegment('leftShoulder', 0.05, 0.04, 0.04, isFemale);
+            lShoulder.position.set(-shoulderW, -0.02, 0);
+            spine.add(lShoulder);
+            const lArm = createSegment('leftArm', 0.26, 0.045, 0.035, isFemale);
+            lArm.position.y = -0.02;
+            lShoulder.add(lArm);
+            const lForearm = createSegment('leftForearm', 0.24, 0.035, 0.025, isFemale);
+            lForearm.position.y = -0.26;
+            lArm.add(lForearm);
+
+            const rShoulder = createSegment('rightShoulder', 0.05, 0.04, 0.04, isFemale);
+            rShoulder.position.set(shoulderW, -0.02, 0);
+            spine.add(rShoulder);
+            const rArm = createSegment('rightArm', 0.26, 0.045, 0.035, isFemale);
+            rArm.position.y = -0.02;
+            rShoulder.add(rArm);
+            const rForearm = createSegment('rightForearm', 0.24, 0.035, 0.025, isFemale);
+            rForearm.position.y = -0.26;
+            rArm.add(rForearm);
+
+            // Legs Setup
+            const lThigh = createSegment('leftThigh', 0.38, 0.07, 0.05, isFemale);
+            lThigh.position.set(-hipW * 0.6, -0.05, 0);
+            pelvis.add(lThigh);
+            const lShin = createSegment('leftShin', 0.38, 0.05, 0.03, isFemale);
+            lShin.position.y = -0.38;
+            lThigh.add(lShin);
+
+            const rThigh = createSegment('rightThigh', 0.38, 0.07, 0.05, isFemale);
+            rThigh.position.set(hipW * 0.6, -0.05, 0);
+            pelvis.add(rThigh);
+            const rShin = createSegment('rightShin', 0.38, 0.05, 0.03, isFemale);
+            rShin.position.y = -0.38;
+            rThigh.add(rShin);
+        }
+
+        // Initialize default view
+        let currentGender = 'female';
+        buildMannequin(currentGender);
+
+        // --- App Interactivity Controllers ---
+
+        function setGender(gender) {
+            currentGender = gender;
+            document.getElementById('gender-female').classList.toggle('active', gender === 'female');
+            document.getElementById('gender-male').classList.toggle('active', gender === 'male');
+            buildMannequin(gender);
+            // Reapply current body shape value to new model setup
+            updateBodyShape(document.getElementById('body-shape').value);
+            loadPresetPose(document.getElementById('pose-preset').value);
+        }
+
+        function updateBodyShape(val) {
+            const label = document.getElementById('shape-val');
+            if (val < 0.3) label.innerText = "Athletic";
+            else if (val < 0.7) label.innerText = "Curvy / Average";
+            else label.innerText = "Full Figure / Heavy";
+
+            // Loop through segments to expand the 3D meshes procedurally (simulating weight morphs)
+            for (let name in bones) {
+                const bone = bones[name];
+                if(bone.userData && bone.userData.mesh) {
+                    const data = bone.userData;
+                    const factor = 1.0 + (val * 0.45); // Max 45% thickness expansion
+                    
+                    // Thicker midsections during weight gain simulation
+                    let specificFactor = factor;
+                    if(name === 'pelvis' || name === 'spine' || name === 'leftThigh' || name === 'rightThigh') {
+                        specificFactor = 1.0 + (val * 0.65);
+                    }
+
+                    const newGeo = new THREE.CylinderGeometry(
+                        data.baseRadiusTop * specificFactor, 
+                        data.baseRadiusBottom * specificFactor, 
+                        data.length, 
+                        16
+                    );
+                    newGeo.translate(0, -data.length / 2, 0);
+                    
+                    bone.userData.mesh.geometry.dispose();
+                    bone.userData.mesh.geometry = newGeo;
+                }
+            }
+        }
+
+        function updateLight(angle) {
+            mainLight.position.x = Math.cos(angle) * 3;
+            mainLight.position.z = Math.sin(angle) * 3;
+        }
+
+        function resetRotations() {
+            for (let name in bones) {
+                bones[name].rotation.set(0, 0, 0);
+            }
+            bones['pelvis'].position.set(0, 0.9, 0);
+            sittingBox.visible = false;
+        }
+
+        function randomizePose() {
+            resetRotations();
+            document.getElementById('pose-preset').value = ""; // Clear selection UI
+
+            // Safe ranges for artistic joint articulation
+            bones['spine'].rotation.set((Math.random()-0.5)*0.4, 0, (Math.random()-0.5)*0.3);
+            bones['head'].rotation.set((Math.random()-0.5)*0.5, (Math.random()-0.5)*1, 0);
+
+            bones['leftArm'].rotation.set((Math.random()-0.5)*2, 0, -Math.random()*1.2);
+            bones['rightArm'].rotation.set((Math.random()-0.5)*2, 0, Math.random()*1.2);
+            
+            bones['leftForearm'].rotation.x = -Math.random() * 1.5;
+            bones['rightForearm'].rotation.x = -Math.random() * 1.5;
+
+            bones['leftThigh'].rotation.set((Math.random()-0.3)*1.2, 0, (Math.random()-0.5)*0.3);
+            bones['rightThigh'].rotation.set((Math.random()-0.3)*1.2, 0, (Math.random()-0.5)*0.3);
+
+            bones['leftShin'].rotation.x = Math.random() * 1.2;
+            bones['rightShin'].rotation.x = Math.random() * 1.2;
+        }
+
+        function loadPresetPose(pose) {
+            resetRotations();
+            if (!pose) return;
+
+            if (pose === 'standing') {
+                // Default identity matrices handle this
+            } 
+            else if (pose === 'contrapposto') {
+                bones['pelvis'].rotation.z = -0.12;
+                bones['spine'].rotation.z = 0.1;
+                bones['spine'].rotation.y = -0.1;
+                bones['leftThigh'].rotation.z = 0.08;
+                bones['leftThigh'].rotation.x = 0.1;
+                bones['rightThigh'].rotation.z = 0.05;
+                bones['rightThigh'].rotation.x = -0.1;
+                bones['rightShin'].rotation.x = 0.2;
+                bones['leftArm'].rotation.set(0.2, 0, -0.15);
+                bones['rightArm'].rotation.set(0.1, 0, 0.3);
+                bones['head'].rotation.y = 0.2;
+            } 
+            else if (pose === 'sitting') {
+                sittingBox.visible = true;
+                bones['pelvis'].position.y = 0.52;
+                bones['leftThigh'].rotation.x = -Math.PI / 2;
+                bones['rightThigh'].rotation.x = -Math.PI / 2 + 0.2;
+                bones['leftThigh'].rotation.y = -0.2;
+                bones['rightThigh'].rotation.y = 0.3;
+                bones['leftShin'].rotation.x = Math.PI / 2 - 0.1;
+                bones['rightShin'].rotation.x = Math.PI / 2 + 0.1;
+                bones['leftArm'].rotation.set(0.4, 0, -0.2);
+                bones['rightArm'].rotation.set(-0.2, 0, 0.4);
+                bones['rightForearm'].rotation.x = -0.8;
+                bones['spine'].rotation.x = 0.15;
+            } 
+            else if (pose === 'crouching') {
+                bones['pelvis'].position.y = 0.35;
+                bones['leftThigh'].rotation.x = -1.8;
+                bones['rightThigh'].rotation.x = -1.5;
+                bones['leftShin'].rotation.x = 2.0;
+                bones['rightShin'].rotation.x = 1.8;
+                bones['spine'].rotation.x = 0.5;
+                bones['leftArm'].rotation.set(0.6, 0, -0.3);
+                bones['rightArm'].rotation.set(0.4, 0, 0.2);
+                bones['head'].rotation.x = -0.3;
+            } 
+            else if (pose === 'dynamic') {
+                bones['pelvis'].position.y = 0.8;
+                bones['spine'].rotation.set(0.2, 0.3, 0);
+                bones['leftThigh'].rotation.set(-0.6, 0, -0.2);
+                bones['leftShin'].rotation.x = 0.8;
+                bones['rightThigh'].rotation.set(0.8, 0, 0.3);
+                bones['rightShin'].rotation.x = 0.5;
+                bones['leftArm'].rotation.set(-0.5, 0, -1.2);
+                bones['leftForearm'].rotation.x = -0.5;
+                bones['rightArm'].rotation.set(1.2, 0, 0.8);
+                bones['head'].rotation.set(-0.2, -0.4, 0);
+            }
+        }
+
+        // --- Render Loop ---
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // Handle Responsive Window Resizing
+        window.addEventListener('resize', () => {
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        });
+
+        animate();
+    </script>
+</body>
+</html>
